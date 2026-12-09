@@ -1,0 +1,8 @@
+{
+  "checkpoint": "c:\\Users\\kawak\\Documents\\Digital Image Processing and Applications\\ProjectB\\Project_B_Starter_Code\\ECE1512_Student_Project\\dnn_compression_notebook\\runs\\solution_larger_20261208_053800_132795\\best.pt",
+  "mse": 0.0009185896124108694,
+  "psnr": 31.544083833694458,
+  "ssim": 0.9116341397166252,
+  "estimated_bpp": 2.0,
+  "loss": 0.0009185896124108694
+}
