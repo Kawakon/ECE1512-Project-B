@@ -299,29 +299,58 @@ The soft rate estimate is based on the assignment probabilities and learned cate
 
 The estimated rate is a training/validation quantity. It is **not** the same as the measured bitrate of a saved compressed file.
 
-### Ablation experiments
+### Ablation studies
 
-The notebook provides a validation sweep over rate weights and documents other one-factor-at-a-time settings that can be varied. The saved experiment runs include the following rate-weight settings:
+Two controlled ablations were run to investigate how the rate–distortion objective and the quantization strategy affect the learned codec's reconstruction quality and compressed size. The baseline uses a rate weight of \(\lambda=10^{-4}\) and `straight_through=True`.
 
-| Run variant | Rate weight (\(\lambda\)) |
-|---|---:|
-| Baseline | \(10^{-4}\) |
-| Lower-rate-penalty comparison | 0 |
-| Rate-weight comparison | \(10^{-3}\) |
-| Higher-rate-penalty comparison | \(10^{-2}\) |
+The ablation runs use the same overall experiment protocol: 40 training epochs, 1,024 training images, 128 validation images, and the fixed 256-image test subset. The model, crop size, optimizer, learning rate, and data split are otherwise kept at their baseline settings. Each run is evaluated after encoding and decoding the held-out test images.
 
-A further saved run compares the straight-through setting being disabled against the default straight-through configuration.
+#### 1. Rate-weight sweep
 
-Other configurable ablation factors documented in the notebook include:
+The first ablation changes only the rate weight \(\lambda\) in the objective:
 
-- Temperature end: 0.02, 0.05, 0.2
-- Codebook size: 32, 64, 128
-- Model width: 16, 24, 32
-- Latent dimension: 4, 8, 16
-- Number of VQ levels: 2, 3
-- Straight-through quantization: enabled vs. disabled
+\[
+L = \operatorname{MSE}(x,\hat{x})+\lambda R_{\mathrm{soft}}.
+\]
 
-For a controlled ablation, change one factor at a time and keep the split, crop size, sample limits, random seed, and epoch budget fixed. Use validation PSNR versus estimated rate to compare rate-weight settings. Do not directly compare the total training losses of runs with different rate weights as though they were the same objective.
+The tested values are \(0\), \(10^{-4}\) (baseline), \(10^{-3}\), and \(10^{-2}\). Increasing \(\lambda\) places more emphasis on reducing the rate, encouraging more compact latent representations at the potential cost of reconstruction fidelity.
+
+| Rate weight (\(\lambda\)) | Mean PSNR (dB) | Mean RGB SSIM | Actual latent-payload bpp |
+|---:|---:|---:|---:|
+| 0 | 31.5433 | 0.9117 | 1.2833 |
+| \(10^{-4}\) (baseline) | 31.6093 | 0.9110 | 1.2763 |
+| \(10^{-3}\) | 31.4179 | 0.9082 | 1.1842 |
+| \(10^{-2}\) | 30.8166 | 0.9019 | 0.9113 |
+
+**Observed result:** Increasing the rate weight reduced the actual latent-payload bitrate. The largest rate penalty, \(\lambda=10^{-2}\), produced the smallest payload (0.9113 bpp), but also the lowest PSNR and SSIM among these runs. The baseline achieved the highest PSNR (31.6093 dB), while the \(\lambda=0\) run produced a slightly larger payload and a marginally lower PSNR (31.5433 dB). This small difference means that removing the rate penalty did not improve reconstruction quality in this run; the report attributes the result as potentially arising from variation in neural-network calculations.
+
+#### 2. Straight-through quantization ablation
+
+The second ablation changes `straight_through` from `True` to `False`, while retaining the baseline rate weight \(\lambda=10^{-4}\).
+
+- **`straight_through=True` (baseline):** The decoder receives the hard nearest-codeword value in the forward pass, while the backward pass uses the soft path as an approximate gradient (straight-through estimator).
+- **`straight_through=False`:** The decoder is trained on the soft weighted mixture of codewords. Validation and testing still use hard nearest-codeword assignments.
+
+| Quantization strategy | Mean PSNR (dB) | Mean RGB SSIM | Actual latent-payload bpp |
+|---|---:|---:|---:|
+| Straight-through enabled | 31.6093 | 0.9110 | 1.2763 |
+| Straight-through disabled | 31.0236 | 0.9015 | 1.1333 |
+
+**Observed result:** Disabling the straight-through estimator reduced the mean PSNR by approximately 0.59 dB and mean RGB SSIM by approximately 0.0095, while also reducing the actual latent-payload bitrate. The report's qualitative examples show softer, hazier reconstructions with less distinct fine textures and edges when straight-through is disabled. This is consistent with a training–evaluation mismatch: the decoder learns from soft mixtures during training but receives hard codewords during validation and testing.
+
+#### Reproducing the ablations
+
+Starting from the default configuration in `DNN_Compression_Student.ipynb`:
+
+1. Run the baseline with `rate_weight=1e-4` and `straight_through=True`.
+2. Repeat training with `rate_weight=0`, `rate_weight=1e-3`, and `rate_weight=1e-2`, leaving the other settings unchanged.
+3. Repeat the baseline configuration with `straight_through=False`.
+4. For each run, evaluate the same 256-image test subset and run the compression/JPEG comparison cells to produce decoded reconstructions and rate–distortion summaries.
+5. Compare mean PSNR and RGB SSIM against the actual latent-payload bpp. Keep estimated bpp and actual bpp distinct: the table above reports actual compressed latent-payload bytes divided by the number of input pixels. The shared model checkpoint is excluded from this latent-payload rate.
+
+The saved run folders use descriptive suffixes such as `baseline`, `rw_0`, `rw_0001`, `rw_001`, and `straight_false`. Each run stores its configuration, checkpoints, test metrics, reconstruction images, and JPEG-comparison outputs. Exact timestamps in the folder names will differ when the experiments are rerun.
+
+These are the completed ablations reported for this project. Other settings mentioned elsewhere in the notebook (such as codebook size, model width, latent dimension, VQ levels, or temperature schedule) are configurable, but are not presented here as completed ablation results.
 
 ### Actual compression and rate accounting
 
