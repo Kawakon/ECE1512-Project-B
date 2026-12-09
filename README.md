@@ -1,7 +1,7 @@
 # ECE1512 Project B — Image Restoration and Learned Image Compression
 
 **Project:** ECE1512 Digital Image Processing and Applications — Project B  
-**Repository:** [Add GitHub repository URL]
+**Repository:** (https://github.com/Kawakon/ECE1512-Project-B)
 
 This repository contains two Jupyter-notebook experiments:
 
